@@ -1,26 +1,30 @@
 template <class T>
-class ChainIterator {
+class ChainNode {
 public:
-    ChainNode<T>* current;
+    T data;
+    ChainNode<T>* link;
 
-    ChainIterator(ChainNode<T>* p = nullptr) {
-        current = p;
+    ChainNode(const T& d = T(), ChainNode<T>* l = nullptr)
+        : data(d), link(l) {}
+
+    void* operator new(size_t size) {
+        if (AvailableLists<T>::available == nullptr)
+            return ::operator new(size);
+
+        ChainNode<T>* p = AvailableLists<T>::available;
+        AvailableLists<T>::available = p->link;
+        p->link = nullptr;
+
+        return p;
     }
 
-    T& operator*() {
-        return current->data;
-    }
+    void operator delete(void* ptr) {
+        if (ptr == nullptr)
+            return;
 
-    ChainIterator& operator++() {
-        current = current->link;
-        return *this;
-    }
+        ChainNode<T>* p = (ChainNode<T>*)ptr;
 
-    bool operator!=(const ChainIterator& rhs) const {
-        return current != rhs.current;
-    }
-
-    bool operator==(const ChainIterator& rhs) const {
-        return current == rhs.current;
+        p->link = AvailableLists<T>::available;
+        AvailableLists<T>::available = p;
     }
 };
