@@ -4,21 +4,30 @@
 ## 學習成果具體說明
 
 1. 學習使用 Circular Linked List 來存放多項式。
+
 2.練習使用鏈結串列完成多項式的加法、減法和乘法。
+
 3.學會使用 Iterator 讀取鏈結串列裡面的資料。
+
 4.了解多項式運算需要花費多少時間，以及節點刪除和重複使用的方式。
+
+5.學習使用 C++ 類別、運算子多載和動態記憶體管理來完成多項式運算。
+
 ## 解題說明
-這次作業主要是要用 Circular Linked List 來做多項式運算。一開始要先解決的是多項式的資料要怎麼存放，所以我使用 Term 來記錄每一項的係數和指數，再利用 ChainNode 把每一項連接起來。
+這次作業主要是使用 Circular Linked List 來完成多項式運算。一開始需要先思考多項式的資料要如何存放，因此我使用 Term 來記錄每一項的係數和指數，再利用 ChainNode 將每一項連接起來。
 
-Chain 負責管理整個鏈結串列，並且使用 Header Node 當作開頭，讓最後一個節點可以連回去，形成循環。
+Chain 負責管理整個鏈結串列，並且使用 Header Node 當作開頭，讓最後一個節點可以連回 Header Node，形成循環鏈結串列。
 
-接著再使用 Polynomial 類別處理多項式的運算，包含加法、減法、乘法和代入 x 計算結果。程式中也有使用 Iterator，讓我可以依序讀取每個節點，不需要每次都自己處理節點的位置。
+接著使用 Polynomial 類別處理多項式的運算，包含加法、減法、乘法和代入 x 計算結果。程式中也使用 Iterator，讓我可以依序讀取每個節點，不需要每次都自己處理節點的位置。
+
+另外，程式也使用 Available-space list 的概念，當節點被刪除時，可以將節點空間保留下來，之後新增節點時再重複使用，減少重新向系統申請記憶體的次數。
+
 ### 解題策略
-#### 1. 資料結構選擇
+1. 資料結構選擇
 這題使用 Circular Linked List 來存放多項式，每個節點都會記錄一項資料和下一個節點的位置。
 
 我另外使用 Header Node 當作鏈結串列的開頭，最後一個節點會連回 Header Node，這樣就能形成循環鏈結串列。
-#### 2. 多項式的資料表示
+2. 多項式的資料表示
 每一項多項式都需要記錄係數和指數，所以我使用 Term 來存放這兩個資料。
 
 例如：
@@ -32,17 +41,17 @@ Chain 負責管理整個鏈結串列，並且使用 Header Node 當作開頭，�
 第二項的係數是 5，指數是 0。
 
 存放時會按照指數由大到小排列，這樣後面進行運算時比較方便。
-#### 3. 加法與減法
+3. 加法與減法
 加法主要是把兩個多項式的項目放到結果裡面，如果遇到指數一樣的項目，就把係數加起來。
 
 如果係數相加後變成 0，就直接刪除該節點，避免留下不需要的項目。
 
 減法的處理方式和加法很接近，我的做法是先把第二個多項式的係數改成負數，再和第一個多項式相加。
-#### 4. 乘法
+4. 乘法
 乘法的部分比較需要注意，因為兩個多項式的每一項都要互相相乘。
 
 我使用兩層迴圈來處理，係數相乘後，指數也要相加。計算完成後，再檢查結果裡面有沒有相同指數的項目，有的話就把係數合併。
-#### 5. Evaluate
+5. Evaluate
 Evaluate 是用來計算多項式代入 x 之後的結果。
 
 例如：
@@ -56,6 +65,24 @@ P(2) = 3 × 2^2 + 5
 P(2) = 12 + 5 = 17
 
 程式會把每一項計算完後加起來，最後得到多項式的結果。
+
+6. Iterator 的使用
+這次作業有使用 Iterator 來讀取 Circular Linked List 裡面的資料。
+
+我在 Chain 類別中設計 iterator，並使用 operator* 取得目前節點的資料，使用 operator++ 移動到下一個節點。
+
+另外，Begin() 代表第一個資料節點，End() 則代表 Header Node。
+
+7. Available-space list
+程式中使用 Available-space list 來管理已經刪除的節點。
+
+當某個節點因為係數合併後變成 0 而被刪除時，會透過 operator delete 將節點放進 available list。
+
+之後如果需要新增節點，operator new 會先檢查 available list 是否有可以使用的空間。
+
+如果有，就直接取出來使用；如果沒有，才向系統申請新的記憶體。
+
+這樣可以重複利用刪除後的節點空間。
 ## 程式實作
 ```cpp
 #include <iostream>
@@ -84,12 +111,16 @@ public:
     }
 
     void operator delete(void* ptr) {
+        if (ptr == nullptr)
+            return;
+
         ChainNode<T>* p = (ChainNode<T>*)ptr;
         p->link = available;
         available = p;
     }
 };
 
+// 初始化 Available-space list
 template <class T>
 ChainNode<T>* ChainNode<T>::available = nullptr;
 
@@ -103,17 +134,20 @@ public:
     Node* head;
     Node* tail;
 
+    // 建立 Circular Linked List
     Chain() {
         head = new Node();
         head->link = head;
         tail = head;
     }
 
+    // 解構子
     ~Chain() {
         Clear();
         delete head;
     }
 
+    // 清除鏈結串列資料
     void Clear() {
         Node* p = head->link;
 
@@ -127,6 +161,7 @@ public:
         tail = head;
     }
 
+    // 從尾端新增節點
     void InsertBack(const T& x) {
         Node* p = new Node(x, head);
 
@@ -134,6 +169,7 @@ public:
         tail = p;
     }
 
+    // Iterator
     class iterator {
     public:
         Node* current;
@@ -142,10 +178,12 @@ public:
             current = p;
         }
 
+        // 取得目前節點資料
         T& operator*() {
             return current->data;
         }
 
+        // 移動到下一個節點
         iterator& operator++() {
             current = current->link;
             return *this;
@@ -160,10 +198,12 @@ public:
         }
     };
 
+    // 取得第一個節點
     iterator Begin() const {
         return iterator(head->link);
     }
 
+    // 取得結尾 Header Node
     iterator End() const {
         return iterator(head);
     }
@@ -184,20 +224,26 @@ private:
 
     // 新增項目及合併相同指數
     void AddTerm(int coef, int exp) {
-        if (coef == 0)
+
+        // 排除係數為 0 或負數指數
+        if (coef == 0 || exp < 0)
             return;
 
         Chain<Term>::Node* p = poly.head->link;
         Chain<Term>::Node* prev = poly.head;
 
+        // 按照指數由大到小尋找位置
         while (p != poly.head && p->data.exp > exp) {
             prev = p;
             p = p->link;
         }
 
+        // 如果指數相同，就合併係數
         if (p != poly.head && p->data.exp == exp) {
+
             p->data.coef += coef;
 
+            // 如果係數變成 0，就刪除節點
             if (p->data.coef == 0) {
                 prev->link = p->link;
 
@@ -208,6 +254,7 @@ private:
             }
         }
         else {
+            // 建立新節點
             Chain<Term>::Node* newNode =
                 new Chain<Term>::Node(Term{coef, exp}, p);
 
@@ -219,21 +266,30 @@ private:
     }
 
 public:
+
     Polynomial() {}
 
     // Copy Constructor
     Polynomial(const Polynomial& p) {
-        for (auto i = p.poly.Begin(); i != p.poly.End(); ++i)
+
+        for (auto i = p.poly.Begin();
+             i != p.poly.End(); ++i) {
+
             AddTerm((*i).coef, (*i).exp);
+        }
     }
 
     // Assignment Operator
     Polynomial& operator=(const Polynomial& p) {
+
         if (this != &p) {
             poly.Clear();
 
-            for (auto i = p.poly.Begin(); i != p.poly.End(); ++i)
+            for (auto i = p.poly.Begin();
+                 i != p.poly.End(); ++i) {
+
                 AddTerm((*i).coef, (*i).exp);
+            }
         }
 
         return *this;
@@ -241,14 +297,33 @@ public:
 
     // Input
     friend istream& operator>>(istream& is, Polynomial& p) {
+
         p.poly.Clear();
 
         int n;
         is >> n;
 
+        if (!is)
+            return is;
+
+        if (n < 0) {
+            is.setstate(ios::failbit);
+            return is;
+        }
+
         for (int i = 0; i < n; i++) {
+
             Term t;
             is >> t.coef >> t.exp;
+
+            if (!is)
+                return is;
+
+            if (t.exp < 0) {
+                is.setstate(ios::failbit);
+                return is;
+            }
+
             p.AddTerm(t.coef, t.exp);
         }
 
@@ -256,10 +331,14 @@ public:
     }
 
     // Output
-    friend ostream& operator<<(ostream& os, const Polynomial& p) {
+    friend ostream& operator<<(ostream& os,
+                               const Polynomial& p) {
+
         bool first = true;
 
-        for (auto i = p.poly.Begin(); i != p.poly.End(); ++i) {
+        for (auto i = p.poly.Begin();
+             i != p.poly.End(); ++i) {
+
             int coef = (*i).coef;
             int exp = (*i).exp;
 
@@ -267,6 +346,7 @@ public:
                 os << "+";
 
             os << coef << "x^" << exp;
+
             first = false;
         }
 
@@ -278,36 +358,55 @@ public:
 
     // Addition
     Polynomial operator+(const Polynomial& b) const {
+
         Polynomial c;
 
-        for (auto i = poly.Begin(); i != poly.End(); ++i)
-            c.AddTerm((*i).coef, (*i).exp);
+        for (auto i = poly.Begin();
+             i != poly.End(); ++i) {
 
-        for (auto i = b.poly.Begin(); i != b.poly.End(); ++i)
             c.AddTerm((*i).coef, (*i).exp);
+        }
+
+        for (auto i = b.poly.Begin();
+             i != b.poly.End(); ++i) {
+
+            c.AddTerm((*i).coef, (*i).exp);
+        }
 
         return c;
     }
 
     // Subtraction
     Polynomial operator-(const Polynomial& b) const {
+
         Polynomial c;
 
-        for (auto i = poly.Begin(); i != poly.End(); ++i)
-            c.AddTerm((*i).coef, (*i).exp);
+        for (auto i = poly.Begin();
+             i != poly.End(); ++i) {
 
-        for (auto i = b.poly.Begin(); i != b.poly.End(); ++i)
+            c.AddTerm((*i).coef, (*i).exp);
+        }
+
+        for (auto i = b.poly.Begin();
+             i != b.poly.End(); ++i) {
+
             c.AddTerm(-(*i).coef, (*i).exp);
+        }
 
         return c;
     }
 
     // Multiplication
     Polynomial operator*(const Polynomial& b) const {
+
         Polynomial c;
 
-        for (auto i = poly.Begin(); i != poly.End(); ++i) {
-            for (auto j = b.poly.Begin(); j != b.poly.End(); ++j) {
+        for (auto i = poly.Begin();
+             i != poly.End(); ++i) {
+
+            for (auto j = b.poly.Begin();
+                 j != b.poly.End(); ++j) {
+
                 int coef = (*i).coef * (*j).coef;
                 int exp = (*i).exp + (*j).exp;
 
@@ -320,10 +419,14 @@ public:
 
     // Evaluate
     float Evaluate(float x) const {
+
         float result = 0;
 
-        for (auto i = poly.Begin(); i != poly.End(); ++i) {
-            result += (*i).coef * pow(x, (*i).exp);
+        for (auto i = poly.Begin();
+             i != poly.End(); ++i) {
+
+            result += (*i).coef *
+                      pow(x, (*i).exp);
         }
 
         return result;
@@ -333,13 +436,24 @@ public:
 
 // Main
 int main() {
+
     Polynomial p1, p2;
 
-    cout << "Enter polynomial 1 (number of terms, coef, exp): ";
-    cin >> p1;
+    cout << "Enter polynomial 1 ";
+    cout << "(number of terms, coef, exp): ";
 
-    cout << "Enter polynomial 2 (number of terms, coef, exp): ";
-    cin >> p2;
+    if (!(cin >> p1)) {
+        cout << "Invalid input!" << endl;
+        return 1;
+    }
+
+    cout << "Enter polynomial 2 ";
+    cout << "(number of terms, coef, exp): ";
+
+    if (!(cin >> p2)) {
+        cout << "Invalid input!" << endl;
+        return 1;
+    }
 
     cout << "\nP1 = " << p1 << endl;
     cout << "P2 = " << p2 << endl;
@@ -349,10 +463,17 @@ int main() {
     cout << "P1 * P2 = " << p1 * p2 << endl;
 
     float x;
+
     cout << "\nEnter x: ";
     cin >> x;
 
-    cout << "P1(" << x << ") = " << p1.Evaluate(x) << endl;
+    if (!cin) {
+        cout << "Invalid x!" << endl;
+        return 1;
+    }
+
+    cout << "P1(" << x << ") = "
+         << p1.Evaluate(x) << endl;
 
     return 0;
 }
@@ -361,23 +482,27 @@ int main() {
 ## 效能分析
 1. 加法
 
-加法需要把兩個多項式的項目放進結果裡面。每次新增資料時，都要從前面開始找位置，所以資料越多，需要找的時間也會增加。
+加法需要把兩個多項式的項目放進結果裡面。
 
-假設兩個多項式分別有 n 項和 m 項，最壞情況的時間複雜度為：
+每次新增資料時，都需要從鏈結串列前面開始尋找適合的位置，如果遇到相同指數，就將係數加起來。
+
+假設兩個多項式分別有 n 項和 m 項，因為每次新增資料都可能需要搜尋目前的節點，所以最壞情況的時間複雜度為：
 
 O((n + m)^2)
 
 2. 減法
 
-減法的做法和加法差不多，只是第二個多項式的係數要先變成負數，再加入結果。
+減法的做法和加法差不多，只是第二個多項式的係數需要先變成負數，再加入結果。
 
-因為新增項目時一樣需要尋找位置，所以最壞情況的時間複雜度為：
+如果遇到相同指數，就將係數合併。如果合併後係數變成 0，就刪除該節點。
 
-O((n + m)^2)
+因此最壞情況的時間複雜度為： O((n + m)^2)
 
 3. 乘法
 
-乘法使用兩層迴圈，兩個多項式的每一項都要互相相乘。算完後還需要檢查有沒有相同指數的項目，所以也會花費額外時間。
+乘法使用兩層迴圈，第一個多項式的每一項都需要和第二個多項式的每一項相乘。
+
+計算完之後，還需要檢查結果裡面有沒有相同指數的項目。
 
 假設第一個多項式有 n 項，第二個多項式有 m 項，結果最多有 r 個不同指數，時間複雜度為：
 
@@ -389,20 +514,19 @@ O(n^2 × m^2)
 
 4. Evaluate
 
-Evaluate 會把每一個節點讀取一次，計算每一項的數值後再加起來。
+Evaluate 會將每個節點讀取一次，計算每一項的數值後再加起來。
 
-假設多項式有 n 項，並且把 pow 的計算時間視為常數，時間複雜度為：
+假設多項式有 n 項，並且將 pow 的計算視為常數時間，則時間複雜度為：
 
 O(n)
 
 5. 空間複雜度
 
-每一項多項式都需要使用一個節點來存放，所以如果有 n 項，空間複雜度就是：
+每一項多項式都需要使用一個節點來存放，因此如果多項式有 n 項，空間複雜度就是：
 
 O(n)
 
 乘法的結果最多可能有 n × m 個不同項目，因此結果的空間複雜度最壞為：
-
 O(n × m)
 
 ## 測試與驗證
@@ -416,6 +540,7 @@ O(n × m)
 ### 編譯與執行指令
 
 $ g++ -std=c++17 -o polynomial polynomial.cpp
+
 $ ./polynomial
 
 ## 結論
