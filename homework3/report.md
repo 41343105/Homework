@@ -2,191 +2,408 @@
 
 # 預期學習成果
 ## 學習成果具體說明
-1. 學習使用 Circular Linked List 來實作 Polynomial ADT。
-2.能利用鏈結串列完成多項式的加法、減法及乘法。
-3.學習使用 Iterator 遍歷鏈結串列中的資料。
-4.了解多項式運算的時間複雜度，以及節點記憶體的管理方式。
-## 解題說明
-## 解題說明
-這次作業主要是使用 Circular Linked List 來完成多項式的運算。每一個多項式的項目會存放在一個節點中，節點裡面包含係數、指數以及下一個節點的位置。
-我使用 ChainNode 建立節點，再利用 Chain 管理整個循環鏈結串列，並加入 Header Node。每一項多項式會使用 Term 來存放係數和指數，之後再透過 Polynomial 類別完成加法、減法、乘法及代入數值計算。
-這次也有使用 Iterator 來走訪鏈結串列，讓程式在讀取多項式各項資料時比較方便。。
-### 解題策略
-### 解題策略
 
+1. 學習使用 Circular Linked List 來存放多項式。
+2.練習使用鏈結串列完成多項式的加法、減法和乘法。
+3.學會使用 Iterator 讀取鏈結串列裡面的資料。
+4.了解多項式運算需要花費多少時間，以及節點刪除和重複使用的方式。
+## 解題說明
+這次作業主要是要用 Circular Linked List 來做多項式運算。一開始要先解決的是多項式的資料要怎麼存放，所以我使用 Term 來記錄每一項的係數和指數，再利用 ChainNode 把每一項連接起來。
+
+Chain 負責管理整個鏈結串列，並且使用 Header Node 當作開頭，讓最後一個節點可以連回去，形成循環。
+
+接著再使用 Polynomial 類別處理多項式的運算，包含加法、減法、乘法和代入 x 計算結果。程式中也有使用 Iterator，讓我可以依序讀取每個節點，不需要每次都自己處理節點的位置。
+### 解題策略
 #### 1. 資料結構選擇
+這題使用 Circular Linked List 來存放多項式，每個節點都會記錄一項資料和下一個節點的位置。
 
-我使用 ChainNode 來存放每一個節點的資料，並利用 Chain 建立 Circular Linked List。每個多項式都有一個 Header Node，最後一個節點會連回 Header Node，形成循環。
-
+我另外使用 Header Node 當作鏈結串列的開頭，最後一個節點會連回 Header Node，這樣就能形成循環鏈結串列。
 #### 2. 多項式的資料表示
+每一項多項式都需要記錄係數和指數，所以我使用 Term 來存放這兩個資料。
 
-每一項使用 Term 儲存係數及指數，例如 3x^2 + 5，可以分別存放成係數 3、指數 2，以及係數 5、指數 0。
+例如：
 
-多項式的項目會依照指數由大到小排列，方便後續進行運算。
+3x^2 + 5
 
+可以拆成兩項：
+
+第一項的係數是 3，指數是 2。
+
+第二項的係數是 5，指數是 0。
+
+存放時會按照指數由大到小排列，這樣後面進行運算時比較方便。
 #### 3. 加法與減法
+加法主要是把兩個多項式的項目放到結果裡面，如果遇到指數一樣的項目，就把係數加起來。
 
-加法會將兩個多項式的項目加入結果中，如果遇到相同指數，就將係數相加。如果係數相加後變成 0，就刪除該項。
+如果係數相加後變成 0，就直接刪除該節點，避免留下不需要的項目。
 
-減法則是將第二個多項式的係數變成負數，再加入第一個多項式中，並且一樣合併相同指數的項目。
-
+減法的處理方式和加法很接近，我的做法是先把第二個多項式的係數改成負數，再和第一個多項式相加。
 #### 4. 乘法
+乘法的部分比較需要注意，因為兩個多項式的每一項都要互相相乘。
 
-乘法使用兩層迴圈，將第一個多項式的每一項與第二個多項式的每一項相乘。相乘時係數相乘，指數相加，最後再將相同指數的項目合併。
-
+我使用兩層迴圈來處理，係數相乘後，指數也要相加。計算完成後，再檢查結果裡面有沒有相同指數的項目，有的話就把係數合併。
 #### 5. Evaluate
+Evaluate 是用來計算多項式代入 x 之後的結果。
 
-Evaluate 是將使用者輸入的 x 代入多項式，計算最後的數值。例如 P(x) = 3x^2 + 5，當 x = 2 時，計算結果為 17。
+例如：
+
+P(x) = 3x^2 + 5
+
+如果輸入 x = 2：
+
+P(2) = 3 × 2^2 + 5
+
+P(2) = 12 + 5 = 17
+
+程式會把每一項計算完後加起來，最後得到多項式的結果。
 ## 程式實作
 ```cpp
 #include <iostream>
 #include <cmath>
 using namespace std;
 
+// ChainNode
 template <class T>
 class ChainNode {
 public:
     T data;
     ChainNode<T>* link;
+
     static ChainNode<T>* available;
-    ChainNode(const T& d = T(), ChainNode<T>* l = nullptr): data(d), link(l) {}
-  void* operator new(size_t size) {
-        if (!available) return ::operator new(size);
+
+    ChainNode(const T& d = T(), ChainNode<T>* l = nullptr)
+        : data(d), link(l) {}
+
+    void* operator new(size_t size) {
+        if (available == nullptr)
+            return ::operator new(size);
+
         ChainNode<T>* p = available;
         available = available->link;
         return p;
     }
-  void operator delete(void* ptr) {
+
+    void operator delete(void* ptr) {
         ChainNode<T>* p = (ChainNode<T>*)ptr;
         p->link = available;
         available = p;
     }
 };
+
 template <class T>
 ChainNode<T>* ChainNode<T>::available = nullptr;
 
+
+// Chain
 template <class T>
 class Chain {
 public:
     typedef ChainNode<T> Node;
+
     Node* head;
+    Node* tail;
 
     Chain() {
         head = new Node();
         head->link = head;
+        tail = head;
     }
 
-    ~Chain() { Clear(); delete head; }
+    ~Chain() {
+        Clear();
+        delete head;
+    }
 
     void Clear() {
         Node* p = head->link;
+
         while (p != head) {
-            Node* tmp = p;
+            Node* temp = p;
             p = p->link;
-            delete tmp;
+            delete temp;
         }
+
         head->link = head;
+        tail = head;
     }
 
     void InsertBack(const T& x) {
-        Node* p = head;
-        while (p->link != head) p = p->link;
-        p->link = new Node(x, head);
+        Node* p = new Node(x, head);
+
+        tail->link = p;
+        tail = p;
     }
-  class iterator {
-        Node* current;
+
+    class iterator {
     public:
-        iterator(Node* p = nullptr) : current(p) {}
-        T& operator*() { return current->data; }
-        iterator& operator++() { current = current->link; return *this; }
-        bool operator!=(const iterator& rhs) { return current != rhs.current; }
+        Node* current;
+
+        iterator(Node* p = nullptr) {
+            current = p;
+        }
+
+        T& operator*() {
+            return current->data;
+        }
+
+        iterator& operator++() {
+            current = current->link;
+            return *this;
+        }
+
+        bool operator!=(const iterator& rhs) const {
+            return current != rhs.current;
+        }
+
+        bool operator==(const iterator& rhs) const {
+            return current == rhs.current;
+        }
     };
-    iterator Begin() { return iterator(head->link); }
-    iterator End() { return iterator(head); }
+
+    iterator Begin() const {
+        return iterator(head->link);
+    }
+
+    iterator End() const {
+        return iterator(head);
+    }
 };
 
-struct Term { int coef, exp; };
 
+// Term
+struct Term {
+    int coef;
+    int exp;
+};
+
+
+// Polynomial
 class Polynomial {
+private:
     Chain<Term> poly;
+
+    // 新增項目及合併相同指數
+    void AddTerm(int coef, int exp) {
+        if (coef == 0)
+            return;
+
+        Chain<Term>::Node* p = poly.head->link;
+        Chain<Term>::Node* prev = poly.head;
+
+        while (p != poly.head && p->data.exp > exp) {
+            prev = p;
+            p = p->link;
+        }
+
+        if (p != poly.head && p->data.exp == exp) {
+            p->data.coef += coef;
+
+            if (p->data.coef == 0) {
+                prev->link = p->link;
+
+                if (p == poly.tail)
+                    poly.tail = prev;
+
+                delete p;
+            }
+        }
+        else {
+            Chain<Term>::Node* newNode =
+                new Chain<Term>::Node(Term{coef, exp}, p);
+
+            prev->link = newNode;
+
+            if (p == poly.head)
+                poly.tail = newNode;
+        }
+    }
+
 public:
     Polynomial() {}
+
+    // Copy Constructor
     Polynomial(const Polynomial& p) {
         for (auto i = p.poly.Begin(); i != p.poly.End(); ++i)
-            poly.InsertBack(*i);
+            AddTerm((*i).coef, (*i).exp);
     }
-    ~Polynomial() { poly.Clear(); }
+
+    // Assignment Operator
     Polynomial& operator=(const Polynomial& p) {
         if (this != &p) {
             poly.Clear();
+
             for (auto i = p.poly.Begin(); i != p.poly.End(); ++i)
-                poly.InsertBack(*i);
+                AddTerm((*i).coef, (*i).exp);
         }
+
         return *this;
     }
 
+    // Input
     friend istream& operator>>(istream& is, Polynomial& p) {
-        int n; is >> n;
-        while(n--) { Term t; is >> t.coef >> t.exp; p.poly.InsertBack(t); }
+        p.poly.Clear();
+
+        int n;
+        is >> n;
+
+        for (int i = 0; i < n; i++) {
+            Term t;
+            is >> t.coef >> t.exp;
+            p.AddTerm(t.coef, t.exp);
+        }
+
         return is;
     }
 
+    // Output
     friend ostream& operator<<(ostream& os, const Polynomial& p) {
         bool first = true;
+
         for (auto i = p.poly.Begin(); i != p.poly.End(); ++i) {
-            if(!first && (*i).coef > 0) os << "+";
-            os << (*i).coef << "x^" << (*i).exp;
+            int coef = (*i).coef;
+            int exp = (*i).exp;
+
+            if (!first && coef > 0)
+                os << "+";
+
+            os << coef << "x^" << exp;
             first = false;
         }
+
+        if (first)
+            os << "0";
+
         return os;
     }
 
+    // Addition
     Polynomial operator+(const Polynomial& b) const {
         Polynomial c;
-        auto i = poly.Begin(), j = b.poly.Begin();
-        while(i != poly.End() && j != b.poly.End()) {
-            if((*i).exp == (*j).exp) {
-                int s = (*i).coef + (*j).coef;
-                if(s) c.poly.InsertBack({s,(*i).exp});
-                ++i; ++j;
-            } else if((*i).exp > (*j).exp) c.poly.InsertBack(*i++);
-            else c.poly.InsertBack(*j++);
-        }
-        while(i != poly.End()) c.poly.InsertBack(*i++);
-        while(j != b.poly.End()) c.poly.InsertBack(*j++);
+
+        for (auto i = poly.Begin(); i != poly.End(); ++i)
+            c.AddTerm((*i).coef, (*i).exp);
+
+        for (auto i = b.poly.Begin(); i != b.poly.End(); ++i)
+            c.AddTerm((*i).coef, (*i).exp);
+
         return c;
     }
 
+    // Subtraction
     Polynomial operator-(const Polynomial& b) const {
-        Polynomial nb;
-        for(auto i=b.poly.Begin(); i!=b.poly.End(); ++i)
-            nb.poly.InsertBack({-(*i).coef, (*i).exp});
-        return *this + nb;
+        Polynomial c;
+
+        for (auto i = poly.Begin(); i != poly.End(); ++i)
+            c.AddTerm((*i).coef, (*i).exp);
+
+        for (auto i = b.poly.Begin(); i != b.poly.End(); ++i)
+            c.AddTerm(-(*i).coef, (*i).exp);
+
+        return c;
     }
 
+    // Multiplication
     Polynomial operator*(const Polynomial& b) const {
         Polynomial c;
-        for(auto i=poly.Begin(); i!=poly.End(); ++i)
-            for(auto j=b.poly.Begin(); j!=b.poly.End(); ++j)
-                c = c + Polynomial({Chain<Term>()}).poly.InsertBack({(*i).coef*(*j).coef,(*i).exp+(*j).exp}), c;
+
+        for (auto i = poly.Begin(); i != poly.End(); ++i) {
+            for (auto j = b.poly.Begin(); j != b.poly.End(); ++j) {
+                int coef = (*i).coef * (*j).coef;
+                int exp = (*i).exp + (*j).exp;
+
+                c.AddTerm(coef, exp);
+            }
+        }
+
         return c;
     }
 
+    // Evaluate
     float Evaluate(float x) const {
-        float s=0;
-        for(auto i=poly.Begin(); i!=poly.End(); ++i)
-            s += (*i).coef * pow(x, (*i).exp);
-        return s;
+        float result = 0;
+
+        for (auto i = poly.Begin(); i != poly.End(); ++i) {
+            result += (*i).coef * pow(x, (*i).exp);
+        }
+
+        return result;
     }
 };
 
+
+// Main
+int main() {
+    Polynomial p1, p2;
+
+    cout << "Enter polynomial 1 (number of terms, coef, exp): ";
+    cin >> p1;
+
+    cout << "Enter polynomial 2 (number of terms, coef, exp): ";
+    cin >> p2;
+
+    cout << "\nP1 = " << p1 << endl;
+    cout << "P2 = " << p2 << endl;
+
+    cout << "\nP1 + P2 = " << p1 + p2 << endl;
+    cout << "P1 - P2 = " << p1 - p2 << endl;
+    cout << "P1 * P2 = " << p1 * p2 << endl;
+
+    float x;
+    cout << "\nEnter x: ";
+    cin >> x;
+
+    cout << "P1(" << x << ") = " << p1.Evaluate(x) << endl;
+
+    return 0;
+}
+
 ```
 ## 效能分析
-1.加法/減法：O(n + m)，遍歷兩個多項式節點
+1. 加法
 
-2.乘法：O(n × m)，每項相乘累加
+加法需要把兩個多項式的項目放進結果裡面。每次新增資料時，都要從前面開始找位置，所以資料越多，需要找的時間也會增加。
 
-3.Evaluate(x)：O(n)，遍歷每項計算
+假設兩個多項式分別有 n 項和 m 項，最壞情況的時間複雜度為：
+
+O((n + m)^2)
+
+2. 減法
+
+減法的做法和加法差不多，只是第二個多項式的係數要先變成負數，再加入結果。
+
+因為新增項目時一樣需要尋找位置，所以最壞情況的時間複雜度為：
+
+O((n + m)^2)
+
+3. 乘法
+
+乘法使用兩層迴圈，兩個多項式的每一項都要互相相乘。算完後還需要檢查有沒有相同指數的項目，所以也會花費額外時間。
+
+假設第一個多項式有 n 項，第二個多項式有 m 項，結果最多有 r 個不同指數，時間複雜度為：
+
+O(n × m × r)
+
+最壞情況下，r 可能接近 n × m，因此最壞時間複雜度為：
+
+O(n^2 × m^2)
+
+4. Evaluate
+
+Evaluate 會把每一個節點讀取一次，計算每一項的數值後再加起來。
+
+假設多項式有 n 項，並且把 pow 的計算時間視為常數，時間複雜度為：
+
+O(n)
+
+5. 空間複雜度
+
+每一項多項式都需要使用一個節點來存放，所以如果有 n 項，空間複雜度就是：
+
+O(n)
+
+乘法的結果最多可能有 n × m 個不同項目，因此結果的空間複雜度最壞為：
+
+O(n × m)
 
 ## 測試與驗證
 ### 測試案例
@@ -198,24 +415,26 @@ public:
 
 ### 編譯與執行指令
 
-$ g++ -std=c++17 -o powerset powerset.cpp
-$ ./powerset
+$ g++ -std=c++17 -o polynomial polynomial.cpp
+$ ./polynomial
 
 ## 結論
 
-成功實作 Polynomial 類別，支援加、減、乘、Evaluate
-使用 Circular Linked List 搭配 iterator，程式邏輯清晰
-Available-space list 加分項能重用節點，提升效率
-可安全處理多項式運算，不會浪費記憶體
+這次作業我覺得比較需要花時間的是多項式的資料存放方式，以及乘法之後要怎麼合併相同指數的項目。
+
+一開始要先把每一項的係數和指數分開存放，後來使用 Term 和 ChainNode 來處理，再利用 AddTerm 把相同指數的項目合併，讓後面的運算比較好處理。
+
+另外，這次也有練習 Iterator 和運算子多載，讓我更了解 C++ 類別可以怎麼使用。透過這次作業，我也比較清楚 Circular Linked List 的運作方式，以及它在多項式運算中的應用。
 
 ## 申論及開發報告
 
-本次作業透過 Circular Linked List 實作多項式 ADT，學習了：
+這次寫程式時，我主要學到幾個部分：
 
-1.資料結構應用：Circular List + iterator
+1.Circular Linked List：學會使用節點存放資料，並讓最後一個節點連回 Header Node。
 
-2.演算法設計：Polynomial 運算邏輯
+2.Iterator：可以利用 Iterator 依序讀取鏈結串列裡面的資料。
 
-3.記憶體管理：available-space list 讓刪除節點可重用
+3.Polynomial ADT：練習使用 C++ 類別和運算子多載完成多項式運算。
 
-4.程式設計能力：多項式運算與測試案例完整實作
+4.Available-space list：了解刪除節點後，可以把節點空間留下來，之後新增節點時再拿來使用。
+
