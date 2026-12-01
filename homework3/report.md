@@ -23,13 +23,13 @@ Chain 負責管理整個鏈結串列，並且使用 Header Node 當作開頭，�
 另外，程式也使用 Available-space list 的概念，當節點被刪除時，可以將節點空間保留下來，之後新增節點時再重複使用，減少重新向系統申請記憶體的次數。
 
 ### 解題策略
-1. 資料結構選擇
+1.資料結構選擇
    
 這題使用 Circular Linked List 來存放多項式，每個節點都會記錄一項資料和下一個節點的位置。
 
 我另外使用 Header Node 當作鏈結串列的開頭，最後一個節點會連回 Header Node，這樣就能形成循環鏈結串列。
 
-2. 多項式的資料表示
+2.多項式的資料表示
  
 每一項多項式都需要記錄係數和指數，所以我使用 Term 來存放這兩個資料。
 例如：
@@ -44,7 +44,7 @@ x^2 + 5
 
 存放時會按照指數由大到小排列，這樣後面進行運算時比較方便。
 
-3. 加法與減法
+3.加法與減法
    
 加法主要是把兩個多項式的項目放到結果裡面，如果遇到指數一樣的項目，就把係數加起來。
    
@@ -125,7 +125,6 @@ P(2) = 12 + 5 = 17
 #include <cmath>
 using namespace std;
 
-// ChainNode
 template <class T>
 class ChainNode {
 public:
@@ -137,7 +136,6 @@ public:
     ChainNode(const T& d = T(), ChainNode<T>* l = nullptr)
         : data(d), link(l) {}
 
-    // 配置記憶體，優先使用 available
     void* operator new(size_t size) {
         if (available == nullptr)
             return ::operator new(size);
@@ -149,7 +147,6 @@ public:
         return p;
     }
 
-    // 刪除節點時放回 available
     void operator delete(void* ptr) {
         if (ptr == nullptr)
             return;
@@ -159,7 +156,6 @@ public:
         available = p;
     }
 
-    // 釋放 available 中保留的記憶體
     static void ReleaseAvailable() {
         while (available != nullptr) {
             ChainNode<T>* p = available;
@@ -169,12 +165,10 @@ public:
     }
 };
 
-// 初始化 Available-space list
 template <class T>
 ChainNode<T>* ChainNode<T>::available = nullptr;
 
 
-// Chain
 template <class T>
 class Chain {
 public:
@@ -183,20 +177,17 @@ public:
     Node* head;
     Node* tail;
 
-    // 建立 Circular Linked List
     Chain() {
         head = new Node();
         head->link = head;
         tail = head;
     }
 
-    // 解構子
     ~Chain() {
         Clear();
         delete head;
     }
 
-    // 清除鏈結串列資料
     void Clear() {
         Node* p = head->link;
 
@@ -210,7 +201,6 @@ public:
         tail = head;
     }
 
-    // 從尾端新增節點
     void InsertBack(const T& x) {
         Node* p = new Node(x, head);
 
@@ -227,12 +217,10 @@ public:
             current = p;
         }
 
-        // 取得目前節點資料
         T& operator*() {
             return current->data;
         }
 
-        // 移動到下一個節點
         iterator& operator++() {
             current = current->link;
             return *this;
@@ -247,52 +235,42 @@ public:
         }
     };
 
-    // 取得第一個節點
     iterator Begin() const {
         return iterator(head->link);
     }
 
-    // 取得結尾 Header Node
     iterator End() const {
         return iterator(head);
     }
 };
 
 
-// Term
 struct Term {
     int coef;
     int exp;
 };
 
-
-// Polynomial
 class Polynomial {
 private:
     Chain<Term> poly;
 
-    // 新增項目及合併相同指數
     void AddTerm(int coef, int exp) {
 
-        // 排除係數為 0 或負數指數
         if (coef == 0 || exp < 0)
             return;
 
         Chain<Term>::Node* p = poly.head->link;
         Chain<Term>::Node* prev = poly.head;
 
-        // 按照指數由大到小尋找位置
         while (p != poly.head && p->data.exp > exp) {
             prev = p;
             p = p->link;
         }
 
-        // 如果指數相同，就合併係數
         if (p != poly.head && p->data.exp == exp) {
 
             p->data.coef += coef;
 
-            // 如果係數變成 0，就刪除節點
             if (p->data.coef == 0) {
                 prev->link = p->link;
 
@@ -303,7 +281,7 @@ private:
             }
         }
         else {
-            // 建立新節點
+          
             Chain<Term>::Node* newNode =
                 new Chain<Term>::Node(Term{coef, exp}, p);
 
@@ -318,7 +296,6 @@ public:
 
     Polynomial() {}
 
-    // Copy Constructor
     Polynomial(const Polynomial& p) {
 
         for (auto i = p.poly.Begin();
@@ -328,7 +305,6 @@ public:
         }
     }
 
-    // Assignment Operator
     Polynomial& operator=(const Polynomial& p) {
 
         if (this != &p) {
@@ -344,7 +320,6 @@ public:
         return *this;
     }
 
-    // Input
     friend istream& operator>>(istream& is, Polynomial& p) {
 
         p.poly.Clear();
@@ -379,9 +354,8 @@ public:
         return is;
     }
 
-    // Output
-    friend ostream& operator<<(ostream& os,
-                               const Polynomial& p) {
+    
+    friend ostream& operator<<(ostream& os,const Polynomial& p) {
 
         bool first = true;
 
@@ -405,7 +379,6 @@ public:
         return os;
     }
 
-    // Addition
     Polynomial operator+(const Polynomial& b) const {
 
         Polynomial c;
@@ -425,7 +398,6 @@ public:
         return c;
     }
 
-    // Subtraction
     Polynomial operator-(const Polynomial& b) const {
 
         Polynomial c;
@@ -445,7 +417,6 @@ public:
         return c;
     }
 
-    // Multiplication
     Polynomial operator*(const Polynomial& b) const {
 
         Polynomial c;
@@ -466,7 +437,6 @@ public:
         return c;
     }
 
-    // Evaluate
     float Evaluate(float x) const {
 
         float result = 0;
@@ -482,8 +452,6 @@ public:
     }
 };
 
-
-// Main
 int main() {
 
     {
@@ -526,7 +494,6 @@ int main() {
              << p1.Evaluate(x) << endl;
     }
 
-    // 物件解構後，釋放 available 中的記憶體
     ChainNode<Term>::ReleaseAvailable();
 
     return 0;
