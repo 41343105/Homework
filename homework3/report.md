@@ -44,6 +44,7 @@ Chain 負責管理整個鏈結串列，並且使用 Header Node 當作開頭，�
    存放時會按照指數由大到小排列，這樣後面進行運算時比較方便。
 
 3. 加法與減法
+   
    加法主要是把兩個多項式的項目放到結果裡面，如果遇到指數一樣的項目，就把係數加起來。
    
    例如：
@@ -59,24 +60,24 @@ Chain 負責管理整個鏈結串列，並且使用 Header Node 當作開頭，�
 
    減法的處理方式和加法很接近，我的做法是先把第二個多項式的係數改成負數，再和第一個多項式相加。
 
-4. 乘法
+4.乘法
    乘法的部分比較需要注意，因為兩個多項式的每一項都要互相相乘。
 
-我使用兩層迴圈來處理，係數相乘後，指數也要相加。
+   我使用兩層迴圈來處理，係數相乘後，指數也要相加。
 
-例如：
+  例如：
 
-(3x^2+5)(2x^2+1)
+  (3x^2+5)(2x^2+1)
 
-計算過程：
+  計算過程：
 
-3x^2\times2x^2=6x^4
+   3x^2*2x^2=6x^4
 
-3x^2\times1=3x^2
+   3x^2*1=3x^2
 
-5\times2x^2=10x^2
+   5*2x^2=10x^2
 
-5\times1=5
+   5*1=5
 
 最後將相同指數的項目合併：
 
@@ -118,6 +119,7 @@ P(2) = 12 + 5 = 17
 ```cpp
 #include <iostream>
 #include <cmath>
+#include <new>
 using namespace std;
 
 // ChainNode
@@ -132,15 +134,19 @@ public:
     ChainNode(const T& d = T(), ChainNode<T>* l = nullptr)
         : data(d), link(l) {}
 
+    // 配置記憶體，優先使用 available
     void* operator new(size_t size) {
         if (available == nullptr)
             return ::operator new(size);
 
         ChainNode<T>* p = available;
         available = available->link;
+        p->link = nullptr;
+
         return p;
     }
 
+    // 刪除節點時放回 available
     void operator delete(void* ptr) {
         if (ptr == nullptr)
             return;
@@ -148,6 +154,15 @@ public:
         ChainNode<T>* p = (ChainNode<T>*)ptr;
         p->link = available;
         available = p;
+    }
+
+    // 釋放 available 中保留的記憶體
+    static void ReleaseAvailable() {
+        while (available != nullptr) {
+            ChainNode<T>* p = available;
+            available = available->link;
+            ::operator delete(p);
+        }
     }
 };
 
@@ -468,47 +483,51 @@ public:
 // Main
 int main() {
 
-    Polynomial p1, p2;
+    {
+        Polynomial p1, p2;
 
-    cout << "Enter polynomial 1 ";
-    cout << "(number of terms, coef, exp): ";
+        cout << "Enter polynomial 1 ";
+        cout << "(number of terms, coef, exp): ";
 
-    if (!(cin >> p1)) {
-        cout << "Invalid input!" << endl;
-        return 1;
+        if (!(cin >> p1)) {
+            cout << "Invalid input!" << endl;
+            return 1;
+        }
+
+        cout << "Enter polynomial 2 ";
+        cout << "(number of terms, coef, exp): ";
+
+        if (!(cin >> p2)) {
+            cout << "Invalid input!" << endl;
+            return 1;
+        }
+
+        cout << "\nP1 = " << p1 << endl;
+        cout << "P2 = " << p2 << endl;
+
+        cout << "\nP1 + P2 = " << p1 + p2 << endl;
+        cout << "P1 - P2 = " << p1 - p2 << endl;
+        cout << "P1 * P2 = " << p1 * p2 << endl;
+
+        float x;
+
+        cout << "\nEnter x: ";
+        cin >> x;
+
+        if (!cin) {
+            cout << "Invalid x!" << endl;
+            return 1;
+        }
+
+        cout << "P1(" << x << ") = "
+             << p1.Evaluate(x) << endl;
     }
 
-    cout << "Enter polynomial 2 ";
-    cout << "(number of terms, coef, exp): ";
-
-    if (!(cin >> p2)) {
-        cout << "Invalid input!" << endl;
-        return 1;
-    }
-
-    cout << "\nP1 = " << p1 << endl;
-    cout << "P2 = " << p2 << endl;
-
-    cout << "\nP1 + P2 = " << p1 + p2 << endl;
-    cout << "P1 - P2 = " << p1 - p2 << endl;
-    cout << "P1 * P2 = " << p1 * p2 << endl;
-
-    float x;
-
-    cout << "\nEnter x: ";
-    cin >> x;
-
-    if (!cin) {
-        cout << "Invalid x!" << endl;
-        return 1;
-    }
-
-    cout << "P1(" << x << ") = "
-         << p1.Evaluate(x) << endl;
+    // 物件解構後，釋放 available 中的記憶體
+    ChainNode<Term>::ReleaseAvailable();
 
     return 0;
 }
-
 ```
 ## 效能分析
 1.加法
