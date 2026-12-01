@@ -1,33 +1,39 @@
 template <class T>
-class Chain 
-{
-  public:
+class Chain {
+public:
     typedef ChainNode<T> Node;
+
     Node* head;
-  Chain() 
-  {
-    head = new Node();
-    head->link = head;
-  }
-   ~Chain() 
-  {
-    Clear();
-    delete head;
-  }
-  void Clear() {
-        Node* p = head->link;
-        while (p != head) {
-            Node* tmp = p;
-            p = p->link;
-            delete tmp;
-        }
+    Node* tail;
+
+    Chain() {
+        head = new Node();
         head->link = head;
+        tail = head;
     }
-    void InsertBack(const T& x) 
-  {
-        Node* p = head;
-        while (p->link != head)
-        p = p->link;
-        p->link = new Node(x, head);
-  }
+
+    ~Chain() {
+        Clear();
+        delete head;
+    }
+
+    void Clear() {
+        Node* p = head->link;
+
+        while (p != head) {
+            Node* temp = p;
+            p = p->link;
+            delete temp;
+        }
+
+        head->link = head;
+        tail = head;
+    }
+
+    void InsertBack(const T& x) {
+        Node* p = new Node(x, head);
+
+        tail->link = p;
+        tail = p;
+    }
 };
