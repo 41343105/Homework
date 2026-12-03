@@ -92,7 +92,7 @@ x²+4
 
 6x⁴+13x²+5
 
-5. Evaluate
+5.Evaluate
    
 Evaluate 是用來計算多項式代入 x 之後的結果。
 
@@ -108,7 +108,7 @@ P(2) = 12 + 5 = 17
 
 程式會把每一項計算完後加起來，最後得到多項式的結果。
 
-6. Iterator 的使用
+6.Iterator 的使用
 
 這次作業有使用 Iterator 來讀取 Circular Linked List 裡面的資料。
 
@@ -120,7 +120,7 @@ P(2) = 12 + 5 = 17
 
 透過 Iterator，可以比較方便地讀取每一個節點，不需要一直自己移動指標。
 
-7. Available-space list
+7.Available-space list
 
 程式中使用 Available-space list 來管理已經刪除的節點。
 
@@ -220,7 +220,7 @@ public:
         tail = p;
     }
 
-    // Iterator
+   
     class iterator {
     public:
         Node* current;
