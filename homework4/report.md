@@ -21,488 +21,439 @@
 ### 解題策略
 1.資料結構選擇
    
-這題使用 Circular Linked List 來存放多項式，每個節點都會記錄一項資料和下一個節點的位置。
+用共用標頭節點的環狀列／欄串列，列照 col 排、欄照 row 排，查列跟查欄都不用整張表重掃。
 
-我另外使用 Header Node 當作鏈結串列的開頭，最後一個節點會連回 Header Node，這樣就能形成循環鏈結串列。
-
-2.多項式的資料表示
+2.稀疏矩陣表示
  
-每一項多項式都需要記錄係數和指數，所以我使用 Term 來存放這兩個資料。
-例如：
-
- 3x² + 5
-
-可以拆成兩項：
-
-第一項的係數是 3，指數是 2。
-
-第二項的係數是 5，指數是 0。
-
-存放時會按照指數由大到小排列，這樣後面進行運算時比較方便。
+維度節點記 (rows, cols)，各列／欄標頭串成環狀，非零項才配置 MatrixNode。
 
 3.加法與減法
    
-加法主要是把兩個多項式的項目放到結果裡面，如果遇到指數一樣的項目，就把係數加起來。
-   
-例如：
-
-(3x² + 5)+(2x² + 1)
-
-相同指數的項目合併後：
-
-5x²+6
-
-如果係數相加後變成 0，就直接刪除該節點，避免留下不需要的項目。
-
-減法的處理方式和加法很接近，我的做法是先把第二個多項式的係數改成負數，再和第一個多項式相加。
-
-例如：
-
-(3x² + 5)-(2x² + 1)
-
-結果為：
-
-x²+4
+先確認維度一樣，再逐列用雙指標合併：欄位小的先放、欄位大的後放、同欄就相加或相減，算出 0 就不留。
 
 4.乘法
 
-乘法的部分比較需要注意，因為兩個多項式的每一項都要互相相乘。
+先檢查 cols == b.rows。掃 A 第 i 列的非零項 (i, k, val)，再去走 B 第 k 欄的 down 串列找 (k, j, bval)，用累加器把同位置的乘積加起來後再建節點。
 
-我使用兩層迴圈來處理，係數相乘後，指數也要相加。
-
-例如：
-
-(3x² + 5)(2x² + 1)
-
-計算過程：
-
- 3x²*2x²=6x⁴
-
- 3x²*1= 3x²
-
-5*2x²=10x²
-
-5*1=5
-
-最後將相同指數的項目合併：
-
-6x⁴+13x²+5
-
-5.Evaluate
+5.轉置（Transpose）
    
-Evaluate 是用來計算多項式代入 x 之後的結果。
+建一個 (cols, rows) 的矩陣，把原本的 (r, c, v) 換成 (c, r, v) 接回去。
 
-例如：
+6.輸入輸出
 
-P(x) =  3x² + 5
+>> 讀維度、非零項數跟三元組，順手記每列、每欄尾端來接；<< 照列與欄順序印出三元組。
 
-如果輸入 x = 2：
+7.題目簽名調整
 
-P(2) = 3 × 2²+ 5
-
-P(2) = 12 + 5 = 17
-
-程式會把每一項計算完後加起來，最後得到多項式的結果。
-
-6.Iterator 的使用
-
-這次作業有使用 Iterator 來讀取 Circular Linked List 裡面的資料。
-
-我將 iterator 設計在 Chain 類別裡面，使用 current 記錄目前所在的節點。
-
-其中 operator* 可以取得目前節點的資料，operator++ 則可以移動到下一個節點。
-
-另外，Begin() 代表第一個資料節點，End() 則代表 Header Node。
-
-透過 Iterator，可以比較方便地讀取每一個節點，不需要一直自己移動指標。
-
-7.Available-space list
-
-程式中使用 Available-space list 來管理已經刪除的節點。
-
-當某個節點因為係數合併後變成 0 而被刪除時，會透過 operator delete 將節點放進 available list。
-
-之後如果需要新增節點，operator new 會先檢查 available list 是否有可以使用的空間。
-
-如果有，就直接取出來使用；如果沒有，才向系統申請新的記憶體。
-
-這樣可以重複利用刪除後的節點空間。
+題目上 operator= 多了 const 會改不到 *this，改成 Matrix& operator=(const Matrix& a)；Transpose 多印一組括號，改成 Matrix Transpose() const。
 ## 程式實作
 ```cpp
 #include <iostream>
-#include <cmath>
+#include <vector>
+#include <algorithm>
+
 using namespace std;
 
-template <class T>
-class ChainNode {
-public:
-    T data;
-    ChainNode<T>* link;
+struct MatrixNode {
+    bool isHead = false;
+    int row = 0;
+    int col = 0;
+    int value = 0;
+    MatrixNode* right = nullptr;
+    MatrixNode* down = nullptr;
+    MatrixNode* next = nullptr;
 
-    static ChainNode<T>* available;
-
-    ChainNode(const T& d = T(), ChainNode<T>* l = nullptr)
-        : data(d), link(l) {}
-
-    void* operator new(size_t size) {
-        if (available == nullptr)
-            return ::operator new(size);
-
-        ChainNode<T>* p = available;
-        available = available->link;
-        p->link = nullptr;
-
-        return p;
-    }
-
-    void operator delete(void* ptr) {
-        if (ptr == nullptr)
-            return;
-
-        ChainNode<T>* p = (ChainNode<T>*)ptr;
-        p->link = available;
-        available = p;
-    }
-
-    static void ReleaseAvailable() {
-        while (available != nullptr) {
-            ChainNode<T>* p = available;
-            available = available->link;
-            ::operator delete(p);
-        }
-    }
+    MatrixNode(bool head = false, int r = 0, int c = 0, int v = 0)
+        : isHead(head), row(r), col(c), value(v),
+          right(this), down(this), next(nullptr) {}
 };
 
-template <class T>
-ChainNode<T>* ChainNode<T>::available = nullptr;
-
-
-template <class T>
-class Chain {
-public:
-    typedef ChainNode<T> Node;
-
-    Node* head;
-    Node* tail;
-
-    Chain() {
-        head = new Node();
-        head->link = head;
-        tail = head;
-    }
-
-    ~Chain() {
-        Clear();
-        delete head;
-    }
-
-    void Clear() {
-        Node* p = head->link;
-
-        while (p != head) {
-            Node* temp = p;
-            p = p->link;
-            delete temp;
-        }
-
-        head->link = head;
-        tail = head;
-    }
-
-    void InsertBack(const T& x) {
-        Node* p = new Node(x, head);
-
-        tail->link = p;
-        tail = p;
-    }
-
-   
-    class iterator {
-    public:
-        Node* current;
-
-        iterator(Node* p = nullptr) {
-            current = p;
-        }
-
-        T& operator*() {
-            return current->data;
-        }
-
-        iterator& operator++() {
-            current = current->link;
-            return *this;
-        }
-
-        bool operator!=(const iterator& rhs) const {
-            return current != rhs.current;
-        }
-
-        bool operator==(const iterator& rhs) const {
-            return current == rhs.current;
-        }
-    };
-
-    iterator Begin() const {
-        return iterator(head->link);
-    }
-
-    iterator End() const {
-        return iterator(head);
-    }
-};
-
-
-struct Term {
-    int coef;
-    int exp;
-};
-
-class Polynomial {
+class Matrix {
 private:
-    Chain<Term> poly;
+    int rows = 0;
+    int cols = 0;
+    MatrixNode* head = nullptr;
 
-    void AddTerm(int coef, int exp) {
+    void initHeaders(int r, int c) {
+        rows = r;
+        cols = c;
+        head = new MatrixNode(true, r, c, 0);
 
-        if (coef == 0 || exp < 0)
+        int numHeads = max(rows, cols);
+        if (numHeads == 0) {
+            head->right = head;
+            head->down = head;
             return;
-
-        Chain<Term>::Node* p = poly.head->link;
-        Chain<Term>::Node* prev = poly.head;
-
-        while (p != poly.head && p->data.exp > exp) {
-            prev = p;
-            p = p->link;
         }
 
-        if (p != poly.head && p->data.exp == exp) {
+        vector<MatrixNode*> h(numHeads, nullptr);
+        for (int i = 0; i < numHeads; ++i) {
+            h[i] = new MatrixNode(true, i, i, 0);
+            h[i]->right = h[i];
+            h[i]->down = h[i];
+        }
 
-            p->data.coef += coef;
+        for (int i = 0; i < numHeads - 1; ++i) {
+            h[i]->next = h[i + 1];
+        }
+        h[numHeads - 1]->next = head;
+        head->right = h[0];
+        head->down = head;
+    }
 
-            if (p->data.coef == 0) {
-                prev->link = p->link;
+    void clear() {
+        if (!head) return;
 
-                if (p == poly.tail)
-                    poly.tail = prev;
+        int numHeads = max(rows, cols);
+        vector<MatrixNode*> h(numHeads, nullptr);
+        MatrixNode* cur = head->right;
+        for (int i = 0; i < numHeads && cur != head; ++i) {
+            h[i] = cur;
+            cur = cur->next;
+        }
 
+        for (int i = 0; i < rows; ++i) {
+            MatrixNode* hdr = h[i];
+            MatrixNode* p = hdr->right;
+            while (p != hdr) {
+                MatrixNode* nxt = p->right;
                 delete p;
+                p = nxt;
             }
+            hdr->right = hdr;
+            hdr->down = hdr;
         }
-        else {
-          
-            Chain<Term>::Node* newNode =
-                new Chain<Term>::Node(Term{coef, exp}, p);
 
-            prev->link = newNode;
-
-            if (p == poly.head)
-                poly.tail = newNode;
+        for (int i = 0; i < numHeads; ++i) {
+            delete h[i];
         }
+
+        delete head;
+        head = nullptr;
+        rows = 0;
+        cols = 0;
     }
 
-public:
+    static void insertNode(MatrixNode* node,
+                           MatrixNode*& lastInRow,
+                           MatrixNode* rowHdr,
+                           MatrixNode*& lastInCol,
+                           MatrixNode* colHdr) {
+        lastInRow->right = node;
+        node->right = rowHdr;
+        lastInRow = node;
 
-    Polynomial() {}
-
-    Polynomial(const Polynomial& p) {
-
-        for (auto i = p.poly.Begin();
-             i != p.poly.End(); ++i) {
-
-            AddTerm((*i).coef, (*i).exp);
-        }
+        lastInCol->down = node;
+        node->down = colHdr;
+        lastInCol = node;
     }
 
-    Polynomial& operator=(const Polynomial& p) {
+    Matrix linearCombine(const Matrix& b, int alpha, int beta) const {
+        Matrix result;
+        if (rows != b.rows || cols != b.cols) {
+            cerr << "Error: Matrix dimensions do not match.\n";
+            return result;
+        }
 
-        if (this != &p) {
-            poly.Clear();
+        result.initHeaders(rows, cols);
+        int numHeads = max(rows, cols);
+        vector<MatrixNode*> resHdr(numHeads, nullptr);
+        vector<MatrixNode*> lastCol(cols, nullptr);
 
-            for (auto i = p.poly.Begin();
-                 i != p.poly.End(); ++i) {
+        MatrixNode* cur = result.head->right;
+        for (int i = 0; i < numHeads && cur != result.head; ++i) {
+            resHdr[i] = cur;
+            cur = cur->next;
+        }
+        for (int j = 0; j < cols; ++j) {
+            lastCol[j] = resHdr[j];
+        }
 
-                AddTerm((*i).coef, (*i).exp);
+        MatrixNode* aHdrCur = head->right;
+        MatrixNode* bHdrCur = b.head->right;
+
+        for (int i = 0; i < rows; ++i) {
+            MatrixNode* aHdr = aHdrCur;
+            MatrixNode* bHdr = bHdrCur;
+            MatrixNode* p = aHdr->right;
+            MatrixNode* q = bHdr->right;
+            MatrixNode* lastRow = resHdr[i];
+
+            while (p != aHdr && q != bHdr) {
+                if (p->col < q->col) {
+                    int val = alpha * p->value;
+                    if (val != 0) {
+                        MatrixNode* node = new MatrixNode(false, i, p->col, val);
+                        insertNode(node, lastRow, resHdr[i], lastCol[p->col], resHdr[p->col]);
+                    }
+                    p = p->right;
+                } else if (p->col > q->col) {
+                    int val = beta * q->value;
+                    if (val != 0) {
+                        MatrixNode* node = new MatrixNode(false, i, q->col, val);
+                        insertNode(node, lastRow, resHdr[i], lastCol[q->col], resHdr[q->col]);
+                    }
+                    q = q->right;
+                } else {
+                    int val = alpha * p->value + beta * q->value;
+                    if (val != 0) {
+                        MatrixNode* node = new MatrixNode(false, i, p->col, val);
+                        insertNode(node, lastRow, resHdr[i], lastCol[p->col], resHdr[p->col]);
+                    }
+                    p = p->right;
+                    q = q->right;
+                }
             }
-        }
 
-        return *this;
-    }
-
-    friend istream& operator>>(istream& is, Polynomial& p) {
-
-        p.poly.Clear();
-
-        int n;
-        is >> n;
-
-        if (!is)
-            return is;
-
-        if (n < 0) {
-            is.setstate(ios::failbit);
-            return is;
-        }
-
-        for (int i = 0; i < n; i++) {
-
-            Term t;
-            is >> t.coef >> t.exp;
-
-            if (!is)
-                return is;
-
-            if (t.exp < 0) {
-                is.setstate(ios::failbit);
-                return is;
+            while (p != aHdr) {
+                int val = alpha * p->value;
+                if (val != 0) {
+                    MatrixNode* node = new MatrixNode(false, i, p->col, val);
+                    insertNode(node, lastRow, resHdr[i], lastCol[p->col], resHdr[p->col]);
+                }
+                p = p->right;
             }
 
-            p.AddTerm(t.coef, t.exp);
-        }
-
-        return is;
-    }
-
-    
-    friend ostream& operator<<(ostream& os,const Polynomial& p) {
-
-        bool first = true;
-
-        for (auto i = p.poly.Begin();
-             i != p.poly.End(); ++i) {
-
-            int coef = (*i).coef;
-            int exp = (*i).exp;
-
-            if (!first && coef > 0)
-                os << "+";
-
-            os << coef << "x^" << exp;
-
-            first = false;
-        }
-
-        if (first)
-            os << "0";
-
-        return os;
-    }
-
-    Polynomial operator+(const Polynomial& b) const {
-
-        Polynomial c;
-
-        for (auto i = poly.Begin();
-             i != poly.End(); ++i) {
-
-            c.AddTerm((*i).coef, (*i).exp);
-        }
-
-        for (auto i = b.poly.Begin();
-             i != b.poly.End(); ++i) {
-
-            c.AddTerm((*i).coef, (*i).exp);
-        }
-
-        return c;
-    }
-
-    Polynomial operator-(const Polynomial& b) const {
-
-        Polynomial c;
-
-        for (auto i = poly.Begin();
-             i != poly.End(); ++i) {
-
-            c.AddTerm((*i).coef, (*i).exp);
-        }
-
-        for (auto i = b.poly.Begin();
-             i != b.poly.End(); ++i) {
-
-            c.AddTerm(-(*i).coef, (*i).exp);
-        }
-
-        return c;
-    }
-
-    Polynomial operator*(const Polynomial& b) const {
-
-        Polynomial c;
-
-        for (auto i = poly.Begin();
-             i != poly.End(); ++i) {
-
-            for (auto j = b.poly.Begin();
-                 j != b.poly.End(); ++j) {
-
-                int coef = (*i).coef * (*j).coef;
-                int exp = (*i).exp + (*j).exp;
-
-                c.AddTerm(coef, exp);
+            while (q != bHdr) {
+                int val = beta * q->value;
+                if (val != 0) {
+                    MatrixNode* node = new MatrixNode(false, i, q->col, val);
+                    insertNode(node, lastRow, resHdr[i], lastCol[q->col], resHdr[q->col]);
+                }
+                q = q->right;
             }
-        }
 
-        return c;
-    }
-
-    float Evaluate(float x) const {
-
-        float result = 0;
-
-        for (auto i = poly.Begin();
-             i != poly.End(); ++i) {
-
-            result += (*i).coef *
-                      pow(x, (*i).exp);
+            if (aHdrCur != head) aHdrCur = aHdrCur->next;
+            if (bHdrCur != b.head) bHdrCur = bHdrCur->next;
         }
 
         return result;
     }
+
+public:
+    Matrix() = default;
+
+    Matrix(const Matrix& a) {
+        if (!a.head) return;
+        initHeaders(a.rows, a.cols);
+
+        int numHeads = max(rows, cols);
+        vector<MatrixNode*> hdrs(numHeads, nullptr);
+        vector<MatrixNode*> lastCol(cols, nullptr);
+
+        MatrixNode* cur = head->right;
+        for (int i = 0; i < numHeads && cur != head; ++i) {
+            hdrs[i] = cur;
+            cur = cur->next;
+        }
+        for (int j = 0; j < cols; ++j) {
+            lastCol[j] = hdrs[j];
+        }
+
+        MatrixNode* aHdrCur = a.head->right;
+        for (int i = 0; i < rows; ++i) {
+            MatrixNode* lastRow = hdrs[i];
+            for (MatrixNode* p = aHdrCur->right; p != aHdrCur; p = p->right) {
+                MatrixNode* node = new MatrixNode(false, p->row, p->col, p->value);
+                insertNode(node, lastRow, hdrs[i], lastCol[p->col], hdrs[p->col]);
+            }
+            if (aHdrCur != a.head) aHdrCur = aHdrCur->next;
+        }
+    }
+
+    Matrix& operator=(const Matrix& a) {
+        if (this == &a) return *this;
+        clear();
+        Matrix temp(a);
+        rows = temp.rows;
+        cols = temp.cols;
+        head = temp.head;
+        temp.head = nullptr;
+        temp.rows = 0;
+        temp.cols = 0;
+        return *this;
+    }
+
+    ~Matrix() {
+        clear();
+    }
+
+    Matrix operator+(const Matrix& b) const {
+        return linearCombine(b, 1, 1);
+    }
+
+    Matrix operator-(const Matrix& b) const {
+        return linearCombine(b, 1, -1);
+    }
+
+    Matrix operator*(const Matrix& b) const {
+        Matrix result;
+        if (cols != b.rows) {
+            cerr << "Error: Incompatible dimensions for multiplication.\n";
+            return result;
+        }
+
+        result.initHeaders(rows, b.cols);
+        int numResHeads = max(result.rows, result.cols);
+        vector<MatrixNode*> resHdr(numResHeads, nullptr);
+        vector<MatrixNode*> lastCol(result.cols, nullptr);
+
+        MatrixNode* cur = result.head->right;
+        for (int i = 0; i < numResHeads && cur != result.head; ++i) {
+            resHdr[i] = cur;
+            cur = cur->next;
+        }
+        for (int j = 0; j < result.cols; ++j) {
+            lastCol[j] = resHdr[j];
+        }
+
+        vector<MatrixNode*> bColHdr(b.cols, nullptr);
+        MatrixNode* bCur = b.head->right;
+        for (int j = 0; j < b.cols && bCur != b.head; ++j) {
+            bColHdr[j] = bCur;
+            bCur = bCur->next;
+        }
+
+        MatrixNode* aHdrCur = head->right;
+        for (int i = 0; i < rows; ++i) {
+            MatrixNode* lastRow = resHdr[i];
+            vector<int> acc(b.cols, 0);
+            vector<bool> used(b.cols, false);
+
+            for (MatrixNode* p = aHdrCur->right; p != aHdrCur; p = p->right) {
+                int k = p->col;
+                MatrixNode* bHdr = bColHdr[k];
+                for (MatrixNode* q = bHdr->down; q != bHdr; q = q->down) {
+                    int j = q->col;
+                    acc[j] += p->value * q->value;
+                    used[j] = true;
+                }
+            }
+
+            for (int j = 0; j < b.cols; ++j) {
+                if (used[j] && acc[j] != 0) {
+                    MatrixNode* node = new MatrixNode(false, i, j, acc[j]);
+                    insertNode(node, lastRow, resHdr[i], lastCol[j], resHdr[j]);
+                }
+            }
+
+            if (aHdrCur != head) aHdrCur = aHdrCur->next;
+        }
+
+        return result;
+    }
+
+    Matrix Transpose() const {
+        Matrix result;
+        if (!head) return result;
+
+        result.initHeaders(cols, rows);
+        int numResHeads = max(result.rows, result.cols);
+        vector<MatrixNode*> resHdr(numResHeads, nullptr);
+
+        MatrixNode* cur = result.head->right;
+        for (int i = 0; i < numResHeads && cur != result.head; ++i) {
+            resHdr[i] = cur;
+            cur = cur->next;
+        }
+
+        MatrixNode* aHdrCur = head->right;
+        for (int i = 0; i < rows; ++i) {
+            for (MatrixNode* p = aHdrCur->right; p != aHdrCur; p = p->right) {
+                int newRow = p->col;
+                int newCol = p->row;
+                MatrixNode* node = new MatrixNode(false, newRow, newCol, p->value);
+
+                MatrixNode* prev = resHdr[newRow];
+                while (prev->right != resHdr[newRow] && prev->right->col < newCol) {
+                    prev = prev->right;
+                }
+                node->right = prev->right;
+                prev->right = node;
+
+                node->down = resHdr[newCol]->down;
+                resHdr[newCol]->down = node;
+            }
+            if (aHdrCur != head) aHdrCur = aHdrCur->next;
+        }
+
+        return result;
+    }
+
+    friend istream& operator>>(istream& is, Matrix& m) {
+        m.clear();
+        int r, c, numTerms;
+        if (!(is >> r >> c >> numTerms)) return is;
+
+        m.initHeaders(r, c);
+        int numHeads = max(r, c);
+        vector<MatrixNode*> hdrs(numHeads, nullptr);
+        vector<MatrixNode*> lastRow(r, nullptr);
+        vector<MatrixNode*> lastCol(c, nullptr);
+
+        MatrixNode* cur = m.head->right;
+        for (int i = 0; i < numHeads && cur != m.head; ++i) {
+            hdrs[i] = cur;
+            cur = cur->next;
+        }
+        for (int i = 0; i < r; ++i) lastRow[i] = hdrs[i];
+        for (int j = 0; j < c; ++j) lastCol[j] = hdrs[j];
+
+        for (int t = 0; t < numTerms; ++t) {
+            int row, col, val;
+            is >> row >> col >> val;
+            if (val == 0) continue;
+            MatrixNode* node = new MatrixNode(false, row, col, val);
+            insertNode(node, lastRow[row], hdrs[row], lastCol[col], hdrs[col]);
+        }
+        return is;
+    }
+
+    friend ostream& operator<<(ostream& os, const Matrix& m) {
+        if (!m.head) {
+            os << "0 0 0\n";
+            return os;
+        }
+
+        int terms = 0;
+        MatrixNode* hdrCur = m.head->right;
+        for (int i = 0; i < m.rows; ++i) {
+            for (MatrixNode* p = hdrCur->right; p != hdrCur; p = p->right) {
+                ++terms;
+            }
+            if (hdrCur != m.head) hdrCur = hdrCur->next;
+        }
+
+        os << m.rows << " " << m.cols << " " << terms << "\n";
+        hdrCur = m.head->right;
+        for (int i = 0; i < m.rows; ++i) {
+            for (MatrixNode* p = hdrCur->right; p != hdrCur; p = p->right) {
+                os << p->row << " " << p->col << " " << p->value << "\n";
+            }
+            if (hdrCur != m.head) hdrCur = hdrCur->next;
+        }
+        return os;
+    }
 };
 
 int main() {
+    Matrix A, B;
+    cout << "Enter Matrix A (rows cols numTerms, then row col val):\n";
+    if (!(cin >> A)) return 1;
+    cout << "Enter Matrix B (rows cols numTerms, then row col val):\n";
+    if (!(cin >> B)) return 1;
 
-    {
-        Polynomial p1, p2;
+    Matrix C = A;
+    Matrix D;
+    D = B;
 
-        cout << "Enter polynomial 1 ";
-        cout << "(number of terms, coef, exp): ";
-
-        if (!(cin >> p1)) {
-            cout << "Invalid input!" << endl;
-            return 1;
-        }
-
-        cout << "Enter polynomial 2 ";
-        cout << "(number of terms, coef, exp): ";
-
-        if (!(cin >> p2)) {
-            cout << "Invalid input!" << endl;
-            return 1;
-        }
-
-        cout << "\nP1 = " << p1 << endl;
-        cout << "P2 = " << p2 << endl;
-
-        cout << "\nP1 + P2 = " << p1 + p2 << endl;
-        cout << "P1 - P2 = " << p1 - p2 << endl;
-        cout << "P1 * P2 = " << p1 * p2 << endl;
-
-        float x;
-
-        cout << "\nEnter x: ";
-        cin >> x;
-
-        if (!cin) {
-            cout << "Invalid x!" << endl;
-            return 1;
-        }
-
-        cout << "P1(" << x << ") = "
-             << p1.Evaluate(x) << endl;
-    }
-
-    ChainNode<Term>::ReleaseAvailable();
+    cout << "\nA:\n" << A;
+    cout << "\nCopy of A (C):\n" << C;
+    cout << "\nA + B:\n" << (A + B);
+    cout << "\nA - B:\n" << (A - B);
+    cout << "\nA * B:\n" << (A * B);
+    cout << "\nTranspose(A):\n" << A.Transpose();
+    cout << "\nAssigned B (D):\n" << D;
 
     return 0;
 }
