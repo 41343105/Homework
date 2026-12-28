@@ -63,32 +63,32 @@ Matrix Transpose() const
 
 ## 程式實作
 ```cpp
-#include <iostream>
-#include <vector>
 #include <algorithm>
+#include <iostream>
 
 using namespace std;
 
 struct MatrixNode {
-    bool isHead = false;
-    int row = 0;
-    int col = 0;
-    int value = 0;
+    bool isHead;
+    int row;
+    int col;
+    int value;
 
-    MatrixNode* right = nullptr;
-    MatrixNode* down = nullptr;
-    MatrixNode* next = nullptr;
+    MatrixNode* right;
+    MatrixNode* down;
+    MatrixNode* next;
 
-    MatrixNode(bool head = false, int r = 0, int c = 0, int v = 0)
-        : isHead(head), row(r), col(c), value(v),
+    MatrixNode(bool h = false, int r = 0,
+               int c = 0, int v = 0)
+        : isHead(h), row(r), col(c), value(v),
           right(this), down(this), next(nullptr) {}
 };
 
 class Matrix {
 private:
-    int rows = 0;
-    int cols = 0;
-    MatrixNode* head = nullptr;
+    int rows;
+    int cols;
+    MatrixNode* head;
 
     void initHeaders(int r, int c) {
         rows = r;
@@ -96,63 +96,73 @@ private:
 
         head = new MatrixNode(true, r, c, 0);
 
-        int numHeads = max(rows, cols);
+        int n = max(rows, cols);
 
-        if (numHeads == 0) {
+        if (n == 0) {
             head->right = head;
             head->down = head;
             return;
         }
 
-        vector<MatrixNode*> h(numHeads, nullptr);
+        MatrixNode** h = new MatrixNode*[n];
 
-        for (int i = 0; i < numHeads; ++i) {
+        for (int i = 0; i < n; ++i) {
             h[i] = new MatrixNode(true, i, i, 0);
         }
 
-        for (int i = 0; i < numHeads - 1; ++i) {
+        for (int i = 0; i < n - 1; ++i) {
             h[i]->next = h[i + 1];
         }
 
-        h[numHeads - 1]->next = head;
+        h[n - 1]->next = head;
         head->right = h[0];
         head->down = head;
+
+        delete[] h;
     }
 
-    void clear() {
-        if (!head) return;
-
-        int numHeads = max(rows, cols);
-
-        vector<MatrixNode*> h(numHeads, nullptr);
+    MatrixNode** getHeaders(int n) const {
+        MatrixNode** h = new MatrixNode*[n];
 
         MatrixNode* cur = head->right;
 
-        for (int i = 0; i < numHeads && cur != head; ++i) {
+        for (int i = 0; i < n; ++i) {
             h[i] = cur;
             cur = cur->next;
         }
 
-        // 先刪除每一列的資料節點
-        for (int i = 0; i < rows; ++i) {
-            MatrixNode* hdr = h[i];
-            MatrixNode* p = hdr->right;
+        return h;
+    }
 
-            while (p != hdr) {
-                MatrixNode* nxt = p->right;
-                delete p;
-                p = nxt;
-            }
-
-            hdr->right = hdr;
-            hdr->down = hdr;
+    void clear() {
+        if (head == nullptr) {
+            return;
         }
 
-        // 再刪除標頭節點
-        for (int i = 0; i < numHeads; ++i) {
+        int n = max(rows, cols);
+
+        MatrixNode** h = getHeaders(n);
+
+       
+        for (int i = 0; i < rows; ++i) {
+            MatrixNode* p = h[i]->right;
+
+            while (p != h[i]) {
+                MatrixNode* temp = p->right;
+                delete p;
+                p = temp;
+            }
+
+            h[i]->right = h[i];
+            h[i]->down = h[i];
+        }
+
+       
+        for (int i = 0; i < n; ++i) {
             delete h[i];
         }
 
+        delete[] h;
         delete head;
 
         head = nullptr;
@@ -162,20 +172,20 @@ private:
 
     static void insertNode(
         MatrixNode* node,
-        MatrixNode*& lastInRow,
+        MatrixNode*& lastRow,
         MatrixNode* rowHdr,
-        MatrixNode*& lastInCol,
+        MatrixNode*& lastCol,
         MatrixNode* colHdr
     ) {
-        // 接入列串列
-        lastInRow->right = node;
+      
+        lastRow->right = node;
         node->right = rowHdr;
-        lastInRow = node;
+        lastRow = node;
 
-        // 接入欄串列
-        lastInCol->down = node;
+       
+        lastCol->down = node;
         node->down = colHdr;
-        lastInCol = node;
+        lastCol = node;
     }
 
     Matrix linearCombine(
@@ -192,35 +202,25 @@ private:
 
         result.initHeaders(rows, cols);
 
-        int numHeads = max(rows, cols);
+        int n = max(rows, cols);
 
-        vector<MatrixNode*> resHdr(numHeads, nullptr);
-        vector<MatrixNode*> lastCol(cols, nullptr);
-
-        MatrixNode* cur = result.head->right;
-
-        for (int i = 0; i < numHeads && cur != result.head; ++i) {
-            resHdr[i] = cur;
-            cur = cur->next;
-        }
+        MatrixNode** resHdr = result.getHeaders(n);
+        MatrixNode** lastCol = new MatrixNode*[cols];
 
         for (int j = 0; j < cols; ++j) {
             lastCol[j] = resHdr[j];
         }
 
-        MatrixNode* aHdrCur = head->right;
-        MatrixNode* bHdrCur = b.head->right;
+        MatrixNode** aHdr = getHeaders(max(rows, cols));
+        MatrixNode** bHdr = b.getHeaders(max(b.rows, b.cols));
 
         for (int i = 0; i < rows; ++i) {
-            MatrixNode* aHdr = aHdrCur;
-            MatrixNode* bHdr = bHdrCur;
-
-            MatrixNode* p = aHdr->right;
-            MatrixNode* q = bHdr->right;
+            MatrixNode* p = aHdr[i]->right;
+            MatrixNode* q = bHdr[i]->right;
 
             MatrixNode* lastRow = resHdr[i];
 
-            while (p != aHdr && q != bHdr) {
+            while (p != aHdr[i] && q != bHdr[i]) {
                 int col;
                 int val;
 
@@ -256,7 +256,7 @@ private:
                 }
             }
 
-            while (p != aHdr) {
+            while (p != aHdr[i]) {
                 int col = p->col;
                 int val = alpha * p->value;
 
@@ -276,7 +276,7 @@ private:
                 p = p->right;
             }
 
-            while (q != bHdr) {
+            while (q != bHdr[i]) {
                 int col = q->col;
                 int val = beta * q->value;
 
@@ -295,51 +295,50 @@ private:
 
                 q = q->right;
             }
-
-            aHdrCur = aHdrCur->next;
-            bHdrCur = bHdrCur->next;
         }
+
+        delete[] aHdr;
+        delete[] bHdr;
+        delete[] resHdr;
+        delete[] lastCol;
 
         return result;
     }
 
 public:
-    Matrix() = default;
+    Matrix() : rows(0), cols(0), head(nullptr) {}
 
-    // 複製建構子
-    Matrix(const Matrix& a) {
-        if (!a.head) return;
+    
+    Matrix(const Matrix& a)
+        : rows(0), cols(0), head(nullptr) {
+
+        if (a.head == nullptr) {
+            return;
+        }
 
         initHeaders(a.rows, a.cols);
 
-        int numHeads = max(rows, cols);
+        int n = max(rows, cols);
 
-        vector<MatrixNode*> hdrs(numHeads, nullptr);
-        vector<MatrixNode*> lastCol(cols, nullptr);
-
-        MatrixNode* cur = head->right;
-
-        for (int i = 0; i < numHeads && cur != head; ++i) {
-            hdrs[i] = cur;
-            cur = cur->next;
-        }
+        MatrixNode** hdrs = getHeaders(n);
+        MatrixNode** lastCol = new MatrixNode*[cols];
+        MatrixNode** aHdr = a.getHeaders(n);
 
         for (int j = 0; j < cols; ++j) {
             lastCol[j] = hdrs[j];
         }
 
-        MatrixNode* aHdrCur = a.head->right;
-
         for (int i = 0; i < rows; ++i) {
             MatrixNode* lastRow = hdrs[i];
 
-            for (
-                MatrixNode* p = aHdrCur->right;
-                p != aHdrCur;
-                p = p->right
-            ) {
+            for (MatrixNode* p = aHdr[i]->right;
+                 p != aHdr[i];
+                 p = p->right) {
+
                 MatrixNode* node =
-                    new MatrixNode(false, p->row, p->col, p->value);
+                    new MatrixNode(
+                        false, p->row, p->col, p->value
+                    );
 
                 insertNode(
                     node,
@@ -349,113 +348,101 @@ public:
                     hdrs[p->col]
                 );
             }
-
-            aHdrCur = aHdrCur->next;
         }
+
+        delete[] hdrs;
+        delete[] lastCol;
+        delete[] aHdr;
     }
 
-    // 賦值運算子
+ 
     Matrix& operator=(const Matrix& a) {
         if (this == &a) {
             return *this;
         }
 
-        clear();
-
         Matrix temp(a);
+
+        clear();
 
         rows = temp.rows;
         cols = temp.cols;
         head = temp.head;
 
-        temp.head = nullptr;
         temp.rows = 0;
         temp.cols = 0;
+        temp.head = nullptr;
 
         return *this;
     }
 
-    // 解構子
+   
     ~Matrix() {
         clear();
     }
 
-    // 矩陣加法
+    
     Matrix operator+(const Matrix& b) const {
         return linearCombine(b, 1, 1);
     }
 
-    // 矩陣減法
+    
     Matrix operator-(const Matrix& b) const {
         return linearCombine(b, 1, -1);
     }
 
-    // 矩陣乘法
+    
     Matrix operator*(const Matrix& b) const {
         Matrix result;
 
         if (cols != b.rows) {
-            cerr << "Error: Incompatible dimensions for multiplication.\n";
+            cerr << "Error: Incompatible dimensions.\n";
             return result;
         }
 
         result.initHeaders(rows, b.cols);
 
-        int numResHeads = max(result.rows, result.cols);
+        int n = max(result.rows, result.cols);
 
-        vector<MatrixNode*> resHdr(numResHeads, nullptr);
-        vector<MatrixNode*> lastCol(result.cols, nullptr);
+        MatrixNode** resHdr = result.getHeaders(n);
+        MatrixNode** lastCol =
+            new MatrixNode*[result.cols];
 
-        MatrixNode* cur = result.head->right;
+        MatrixNode** aHdr =
+            getHeaders(max(rows, cols));
 
-        for (
-            int i = 0;
-            i < numResHeads && cur != result.head;
-            ++i
-        ) {
-            resHdr[i] = cur;
-            cur = cur->next;
-        }
+        MatrixNode** bHdr =
+            b.getHeaders(max(b.rows, b.cols));
 
         for (int j = 0; j < result.cols; ++j) {
             lastCol[j] = resHdr[j];
         }
 
-        // 建立 B 矩陣每一列的標頭指標
-        vector<MatrixNode*> bRowHdr(b.rows, nullptr);
-
-        MatrixNode* bCur = b.head->right;
-
-        for (int i = 0; i < b.rows; ++i) {
-            bRowHdr[i] = bCur;
-            bCur = bCur->next;
-        }
-
-        MatrixNode* aHdrCur = head->right;
-
         for (int i = 0; i < rows; ++i) {
+            int* acc = new int[b.cols];
+            bool* used = new bool[b.cols];
+
+            for (int j = 0; j < b.cols; ++j) {
+                acc[j] = 0;
+                used[j] = false;
+            }
+
             MatrixNode* lastRow = resHdr[i];
 
-            vector<int> acc(b.cols, 0);
-            vector<bool> used(b.cols, false);
+           
+            for (MatrixNode* p = aHdr[i]->right;
+                 p != aHdr[i];
+                 p = p->right) {
 
-            // 走訪 A 的第 i 列
-            for (
-                MatrixNode* p = aHdrCur->right;
-                p != aHdrCur;
-                p = p->right
-            ) {
                 int k = p->col;
 
-                // 找到 B 的第 k 列
-                MatrixNode* bHdr = bRowHdr[k];
+                
+                MatrixNode* bHead = bHdr[k];
 
-                // 走訪 B 的第 k 列
-                for (
-                    MatrixNode* q = bHdr->right;
-                    q != bHdr;
-                    q = q->right
-                ) {
+                for (MatrixNode* q = bHead->right;
+                     q != bHead;
+                     q = q->right) {
+
                     int j = q->col;
 
                     acc[j] += p->value * q->value;
@@ -463,7 +450,7 @@ public:
                 }
             }
 
-            // 將計算結果放入矩陣
+           
             for (int j = 0; j < b.cols; ++j) {
                 if (used[j] && acc[j] != 0) {
                     MatrixNode* node =
@@ -479,36 +466,40 @@ public:
                 }
             }
 
-            aHdrCur = aHdrCur->next;
+            delete[] acc;
+            delete[] used;
         }
+
+        delete[] resHdr;
+        delete[] lastCol;
+        delete[] aHdr;
+        delete[] bHdr;
 
         return result;
     }
 
-    // 矩陣轉置
+    
     Matrix Transpose() const {
         Matrix result;
 
-        if (!head) return result;
+        if (head == nullptr) {
+            return result;
+        }
 
         result.initHeaders(cols, rows);
 
-        int numResHeads = max(result.rows, result.cols);
+        int n = max(result.rows, result.cols);
 
-        vector<MatrixNode*> resHdr(numResHeads, nullptr);
-        vector<MatrixNode*> lastRow(result.rows, nullptr);
-        vector<MatrixNode*> lastCol(result.cols, nullptr);
+        MatrixNode** resHdr = result.getHeaders(n);
 
-        MatrixNode* cur = result.head->right;
+        MatrixNode** lastRow =
+            new MatrixNode*[result.rows];
 
-        for (
-            int i = 0;
-            i < numResHeads && cur != result.head;
-            ++i
-        ) {
-            resHdr[i] = cur;
-            cur = cur->next;
-        }
+        MatrixNode** lastCol =
+            new MatrixNode*[result.cols];
+
+        MatrixNode** aHdr =
+            getHeaders(max(rows, cols));
 
         for (int i = 0; i < result.rows; ++i) {
             lastRow[i] = resHdr[i];
@@ -518,19 +509,18 @@ public:
             lastCol[j] = resHdr[j];
         }
 
-        MatrixNode* aHdrCur = head->right;
-
         for (int i = 0; i < rows; ++i) {
-            for (
-                MatrixNode* p = aHdrCur->right;
-                p != aHdrCur;
-                p = p->right
-            ) {
+            for (MatrixNode* p = aHdr[i]->right;
+                 p != aHdr[i];
+                 p = p->right) {
+
                 int newRow = p->col;
                 int newCol = p->row;
 
                 MatrixNode* node =
-                    new MatrixNode(false, newRow, newCol, p->value);
+                    new MatrixNode(
+                        false, newRow, newCol, p->value
+                    );
 
                 insertNode(
                     node,
@@ -540,14 +530,17 @@ public:
                     resHdr[newCol]
                 );
             }
-
-            aHdrCur = aHdrCur->next;
         }
+
+        delete[] resHdr;
+        delete[] lastRow;
+        delete[] lastCol;
+        delete[] aHdr;
 
         return result;
     }
 
-    // 輸入運算子
+   
     friend istream& operator>>(istream& is, Matrix& m) {
         m.clear();
 
@@ -564,18 +557,12 @@ public:
 
         m.initHeaders(r, c);
 
-        int numHeads = max(r, c);
+        int n = max(r, c);
 
-        vector<MatrixNode*> hdrs(numHeads, nullptr);
-        vector<MatrixNode*> lastRow(r, nullptr);
-        vector<MatrixNode*> lastCol(c, nullptr);
+        MatrixNode** hdrs = m.getHeaders(n);
 
-        MatrixNode* cur = m.head->right;
-
-        for (int i = 0; i < numHeads && cur != m.head; ++i) {
-            hdrs[i] = cur;
-            cur = cur->next;
-        }
+        MatrixNode** lastRow = new MatrixNode*[r];
+        MatrixNode** lastCol = new MatrixNode*[c];
 
         for (int i = 0; i < r; ++i) {
             lastRow[i] = hdrs[i];
@@ -585,22 +572,55 @@ public:
             lastCol[j] = hdrs[j];
         }
 
+        int previousRow = -1;
+        int previousCol = -1;
+
         for (int t = 0; t < numTerms; ++t) {
             int row, col, val;
 
             if (!(is >> row >> col >> val)) {
                 m.clear();
+
+                delete[] hdrs;
+                delete[] lastRow;
+                delete[] lastCol;
+
                 return is;
             }
 
             if (row < 0 || row >= r ||
                 col < 0 || col >= c) {
+
                 m.clear();
                 is.setstate(ios::failbit);
+
+                delete[] hdrs;
+                delete[] lastRow;
+                delete[] lastCol;
+
                 return is;
             }
 
-            if (val == 0) continue;
+            
+            if (row < previousRow ||
+                (row == previousRow && col <= previousCol)) {
+
+                m.clear();
+                is.setstate(ios::failbit);
+
+                delete[] hdrs;
+                delete[] lastRow;
+                delete[] lastCol;
+
+                return is;
+            }
+
+            previousRow = row;
+            previousCol = col;
+
+            if (val == 0) {
+                continue;
+            }
 
             MatrixNode* node =
                 new MatrixNode(false, row, col, val);
@@ -614,49 +634,50 @@ public:
             );
         }
 
+        delete[] hdrs;
+        delete[] lastRow;
+        delete[] lastCol;
+
         return is;
     }
 
-    // 輸出運算子
+    
     friend ostream& operator<<(ostream& os, const Matrix& m) {
-        if (!m.head) {
+        if (m.head == nullptr) {
             os << "0 0 0\n";
             return os;
         }
 
         int terms = 0;
 
-        MatrixNode* hdrCur = m.head->right;
+        MatrixNode** hdrs =
+            m.getHeaders(max(m.rows, m.cols));
 
         for (int i = 0; i < m.rows; ++i) {
-            for (
-                MatrixNode* p = hdrCur->right;
-                p != hdrCur;
-                p = p->right
-            ) {
+            for (MatrixNode* p = hdrs[i]->right;
+                 p != hdrs[i];
+                 p = p->right) {
+
                 ++terms;
             }
-
-            hdrCur = hdrCur->next;
         }
 
-        os << m.rows << " " << m.cols << " " << terms << "\n";
-
-        hdrCur = m.head->right;
+        os << m.rows << " "
+           << m.cols << " "
+           << terms << "\n";
 
         for (int i = 0; i < m.rows; ++i) {
-            for (
-                MatrixNode* p = hdrCur->right;
-                p != hdrCur;
-                p = p->right
-            ) {
+            for (MatrixNode* p = hdrs[i]->right;
+                 p != hdrs[i];
+                 p = p->right) {
+
                 os << p->row << " "
                    << p->col << " "
                    << p->value << "\n";
             }
-
-            hdrCur = hdrCur->next;
         }
+
+        delete[] hdrs;
 
         return os;
     }
@@ -665,14 +686,16 @@ public:
 int main() {
     Matrix A, B;
 
-    cout << "Enter Matrix A (rows cols numTerms, then row col val):\n";
+    cout << "Enter Matrix A "
+         << "(rows cols numTerms, then row col val):\n";
 
     if (!(cin >> A)) {
         cerr << "Invalid Matrix A input.\n";
         return 1;
     }
 
-    cout << "Enter Matrix B (rows cols numTerms, then row col val):\n";
+    cout << "Enter Matrix B "
+         << "(rows cols numTerms, then row col val):\n";
 
     if (!(cin >> B)) {
         cerr << "Invalid Matrix B input.\n";
